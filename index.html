@@ -1,3 +1,4 @@
+
 <!-- [PART 01] · index.html · CELESTIUM 4.0 v5.6 -->
 <!DOCTYPE html>
 <html lang="en">
@@ -1597,22 +1598,27 @@ function aiLiveControl(){
   /* 2) 물리 SAFETY CLAMP */
   const V_LANDING_TARGET = 5.0;
   const a_avail = Math.max(0.05, thrustAccel - gLocal);
-  const v_safe_ms = Math.sqrt(2 * a_avail * Math.max(1, alt_m)) * 0.85;
-  
+
+  /* ★ v5.7.1 FIX: 항상 필요한 만큼 braking (coast 금지) */
   let throttle_min = 0;
-  if (v_tot_ms > v_safe_ms) {
-    const a_req = Math.max(0, (v_tot_ms * v_tot_ms - V_LANDING_TARGET * V_LANDING_TARGET) / (2 * Math.max(1, alt_m)));
-    throttle_min = Math.min(100, Math.max(0, (a_req + gLocal) / thrustAccel * 100));
-  }
-  let throttle_max = 100;
-  if (v_tot_ms > V_LANDING_TARGET && alt_m > 100) {
-    const a_req_now = (v_tot_ms * v_tot_ms - V_LANDING_TARGET * V_LANDING_TARGET) / (2 * Math.max(1, alt_m));
-    if (a_req_now < a_avail * 0.4) {
-      throttle_max = Math.min(100, (a_req_now * 0.5 + gLocal) / thrustAccel * 100 + 30);
+  if (v_tot_ms > V_LANDING_TARGET) {
+    const a_req = (v_tot_ms * v_tot_ms - V_LANDING_TARGET * V_LANDING_TARGET) / (2 * Math.max(1, alt_m));
+    if (a_req < a_avail * 1.05) {
+      throttle_min = Math.min(100, Math.max(0, (a_req + gLocal) / thrustAccel * 100));
+    } else {
+      throttle_min = 100;
+      if (!AI._lastLog || performance.now() - AI._lastLog > 1000) {
+        AI._lastLog = performance.now();
+        setStatus(`[AI] ⚠ IMPOSSIBLE @ ${(alt_m/1000).toFixed(2)}km v=${v_tot_ms.toFixed(0)} need=${a_req.toFixed(1)} avail=${a_avail.toFixed(1)}`, 'err');
+      }
     }
   }
+  let throttle_max = 100;
   let throttle = Math.max(throttle_min, Math.min(throttle_max, ai_thr));
   
+      
+      
+      
   /* 3) EMERGENCY OVERRIDE */
   const brake_margin = (v_tot_ms > V_LANDING_TARGET) 
     ? (v_tot_ms * v_tot_ms) / (2 * Math.max(1, alt_m) * a_avail) : 0;
@@ -1621,12 +1627,13 @@ function aiLiveControl(){
   
   /* 4) TERMINAL PD CONTROLLER */
   let phase = 'AI';
-  if (alt_m < 100 && v_tot_ms < 20) {
+  if (alt_m < 200 && v_tot_ms < 50) {
     const hover_thr = gLocal / thrustAccel * 100;
     const target_vRad_ms = -1.0;
     const err = vRad_m - target_vRad_ms;
     const kp = 3.0;
-    throttle = Math.max(0, Math.min(100, hover_thr + kp * (-err)));
+    const pd_thr = Math.max(0, Math.min(100, hover_thr + kp * (-err)));
+    throttle = Math.max(pd_thr, throttle_min);  // ★ throttle_min 하한 유지
     phase = 'TERM-PD';
   }
   
