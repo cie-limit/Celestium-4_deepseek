@@ -98,6 +98,12 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: rgba(0,20,40,0.5); }
 ::-webkit-scrollbar-thumb { background: #004488; border-radius: 3px; }
+#insitu-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: none; z-index: 200; align-items: center; justify-content: center; }
+#insitu-overlay.show { display: flex; }
+#insitu-content { width: min(520px, 92vw); background: rgba(5,10,20,0.98); border: 1px solid #00ffff; border-radius: 6px; padding: 18px 20px; box-shadow: 0 0 30px rgba(0,255,255,0.3); }
+#insitu-content h2 { color: #00ffff; font-size: 14px; letter-spacing: 2px; margin-bottom: 10px; }
+#insitu-info { color: #88ccff; font-size: 11px; margin-bottom: 10px; line-height: 1.5; }
+#insitu-stats { color: #ffcc00; font-size: 11px; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -107,7 +113,7 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
 <button id="mobile-console-toggle" onclick="toggleMobileConsole()">DBG</button>
 
 <div id="panel-top" class="panel">
-  <h1 class="title">CELESTIUM 4.0 <span class="version-tag">v5.6</span></h1>
+  <h1 class="title">CELESTIUM 4.0 <span class="version-tag">v5.7</span></h1>
   <div class="lang-toggle"><button id="lang-en" class="active">EN</button><button id="lang-ko">KO</button></div>
   <button id="btn-play">PLAY</button>
   <button id="btn-reset">RESET</button>
@@ -123,8 +129,11 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
   <div style="display:flex; gap:4px; align-items:center;">
     <label style="font-size:10px;color:#88ccff;" data-i18n="camera">CAM</label>
     <select id="camera-mode" style="width:110px;">
-      <option value="free" selected>자유</option><option value="ship">우주선</option>
-      <option value="earth">지구</option><option value="moon">달</option><option value="sun">태양</option>
+     <option value="free" selected data-i18n="cam_free">자유</option>
+     <option value="ship" data-i18n="cam_ship">우주선</option>
+     <option value="earth" data-i18n="cam_earth">지구</option>
+     <option value="moon" data-i18n="cam_moon">달</option>
+     <option value="sun" data-i18n="cam_sun">태양</option>
     </select>
   </div>
 </div>
@@ -245,11 +254,12 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
   <div class="collapsible-body">
     <div class="field"><label>Preset</label>
       <select id="vehicle-preset">
-        <option value="apollo" selected>Apollo S-IVB</option>
-        <option value="starship">Starship</option>
-        <option value="sls">SLS Block 1B</option>
-        <option value="custom">Custom</option>
-      </select>
+      <option value="apollo" selected>Apollo S-IVB</option>
+      <option value="starship">Starship</option>
+      <option value="sls">SLS Block 1B (no lander)</option>
+      <option value="hls">HLS Lander</option>
+      <option value="custom">Custom</option>
+     </select>
     </div>
     <div class="field"><label>Dry: <span class="val" id="lab-dry">13500 kg</span></label><input type="range" id="sl-dry" min="1000" max="200000" step="500" value="13500"></div>
     <div class="field"><label>Fuel: <span class="val" id="lab-fuel">110000 kg</span></label><input type="range" id="sl-fuel" min="1000" max="2000000" step="1000" value="110000"></div>
@@ -312,6 +322,20 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
   </div>
 </div>
 
+<div id="insitu-overlay">
+  <div id="insitu-content">
+    <h2 data-i18n="insitu_title">IN-SITU TRAINING</h2>
+    <div id="insitu-info">--</div>
+    <div class="ga-bar show" style="margin: 10px 0;"><div id="insitu-progress" style="width:0%"></div></div>
+    <div id="insitu-stats">--</div>
+    <div style="margin-top:14px; text-align:right;">
+      <button id="insitu-skip" class="danger" data-i18n="insitu_skip">SKIP (use current DNA)</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3rd-party -->
+
 <!-- 3rd-party -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -332,7 +356,7 @@ h1.title { color: #00ffff; font-size: 15px; letter-spacing: 2px; }
 // [PART 02] · js/01-constants.js · CELESTIUM 4.0 v5.6
 'use strict';
 
-const AI_DNA_VERSION = '5.6';
+const AI_DNA_VERSION = '5.7';
 
 const DEFAULT_DNA = [
   -0.6463389992713928,0.3256874680519104,-0.18493714928627014,0.34369373321533203,
@@ -365,8 +389,20 @@ const DEFAULT_DNA = [
 ];
 
 const I18N = {
-  en: { warp:'WARP', camera:'CAM', sim_time:'SIM TIME', date:'DATE', ship_mass:'SHIP MASS', fuel:'FUEL', speed:'SPEED', alt_earth:'ALT (Earth)', alt_moon:'ALT (Moon)', dist_mars:'DIST (Mars)', dv_used:'ΔV USED', doi:'DOI: Lower to 200km', land:'Land (Deorbit → AI @20km)', target:'Target', tof:'TOF', plan_transfer:'PLAN TRANSFER', burn_dv:'ΔV (m/s)', dv_max:'ΔV Cap', dv_rem:'ΔV Rem', verdict:'Verdict', parking_alt:'Parking Alt', launch_date:'Launch Date', dt:'dt', integrator:'Integrator', trail_show:'Trail', trail_max:'Max Points', help_title:'CELESTIUM 4.0 v5.6' },
-  ko: { warp:'시간가속', camera:'카메라', sim_time:'시뮬시간', date:'날짜', ship_mass:'선체질량', fuel:'연료', speed:'속도', alt_earth:'고도(지구)', alt_moon:'고도(달)', dist_mars:'거리(화성)', dv_used:'ΔV 사용', doi:'DOI: 200km으로 강하', land:'달 착륙 (Deorbit → AI @20km)', target:'목표', tof:'TOF', plan_transfer:'전이 계획', burn_dv:'ΔV (m/s)', dv_max:'ΔV 능력', dv_rem:'ΔV 잔여', verdict:'판정', parking_alt:'주차 고도', launch_date:'발사 날짜', dt:'적분', integrator:'적분기', trail_show:'궤적', trail_max:'최대 점', help_title:'CELESTIUM 4.0 v5.6' }
+  en: { warp:'WARP', camera:'CAM', sim_time:'SIM TIME', date:'DATE', ship_mass:'SHIP MASS', fuel:'FUEL', speed:'SPEED',
+    alt_earth:'ALT (Earth)', alt_moon:'ALT (Moon)', dist_mars:'DIST (Mars)', dv_used:'ΔV USED',
+    doi:'DOI: Lower to 200km', land:'Land (Deorbit → AI @20km)', target:'Target', tof:'TOF', plan_transfer:'PLAN TRANSFER',
+    burn_dv:'ΔV (m/s)', dv_max:'ΔV Cap', dv_rem:'ΔV Rem', verdict:'Verdict', parking_alt:'Parking Alt', launch_date:'Launch Date',
+    dt:'dt', integrator:'Integrator', trail_show:'Trail', trail_max:'Max Points', help_title:'CELESTIUM 4.0 v5.7',
+    cam_free:'Free', cam_ship:'Ship', cam_earth:'Earth', cam_moon:'Moon', cam_sun:'Sun',
+    insitu_title:'IN-SITU TRAINING', insitu_skip:'SKIP (use current DNA)' },
+  ko: { warp:'시간가속', camera:'카메라', sim_time:'시뮬시간', date:'날짜', ship_mass:'선체질량', fuel:'연료', speed:'속도',
+    alt_earth:'고도(지구)', alt_moon:'고도(달)', dist_mars:'거리(화성)', dv_used:'ΔV 사용',
+    doi:'DOI: 200km으로 강하', land:'달 착륙 (Deorbit → AI @20km)', target:'목표', tof:'TOF', plan_transfer:'전이 계획',
+    burn_dv:'ΔV (m/s)', dv_max:'ΔV 능력', dv_rem:'ΔV 잔여', verdict:'판정', parking_alt:'주차 고도', launch_date:'발사 날짜',
+    dt:'적분', integrator:'적분기', trail_show:'궤적', trail_max:'최대 점', help_title:'CELESTIUM 4.0 v5.7',
+    cam_free:'자유', cam_ship:'우주선', cam_earth:'지구', cam_moon:'달', cam_sun:'태양',
+    insitu_title:'IN-SITU TRAINING', insitu_skip:'SKIP (현재 DNA 사용)' }
 };
 
 const UI = {
@@ -394,6 +430,8 @@ const UI = {
   dmCount:'dm-count', dmArchiveCount:'dm-archive-count', dmMax:'dm-max',
   dmList:'dm-list', dmCleanup:'btn-dm-cleanup', dmBackup:'btn-dm-backup', dmClear:'btn-dm-clear',
   msmState:'msm-state',
+  insituOverlay:'insitu-overlay', insituInfo:'insitu-info', insituProgress:'insitu-progress',
+  insituStats:'insitu-stats', insituSkip:'insitu-skip',
 };
 
 const G0 = 9.80665, J2000_MS = Date.UTC(2000,0,1,12,0,0), AU = 149597870.7, DAY = 86400, DEG = Math.PI/180;
@@ -408,10 +446,11 @@ const BODY = {
 };
 
 const VEHICLES = {
-  'apollo':   { dry: 13500,  fuel: 110000,  isp: 421, thrust: 1000 },
-  'starship': { dry: 120000, fuel: 1200000, isp: 380, thrust: 16000 },
-  'sls':      { dry: 12000,  fuel: 130000,  isp: 462, thrust: 440 },
-  'custom':   { dry: 50000,  fuel: 200000,  isp: 350, thrust: 5000 },
+  'apollo':   { dry: 13500,  fuel: 110000,  isp: 421, thrust: 1000,  canLand: true  },
+  'starship': { dry: 120000, fuel: 1200000, isp: 380, thrust: 16000, canLand: true  },
+  'sls':      { dry: 12000,  fuel: 130000,  isp: 462, thrust: 440,   canLand: false },
+  'hls':      { dry: 20000,  fuel: 80000,   isp: 350, thrust: 2000,  canLand: true  },
+  'custom':   { dry: 50000,  fuel: 200000,  isp: 350, thrust: 5000,  canLand: true  },
 };
 
 const MSM = {
@@ -425,6 +464,21 @@ const LAND_AI_HANDOFF_KM = 20;
 const LAND_AI_HANDOFF_VMAX = 0.4;
 const AI_ALT_NORM = 25000;
 const AI_VR_NORM = 400;
+
+const INSITU = {
+  enabled: true,
+  trigger: 'A',
+  popSize: 25,
+  generations: 5,
+  scenarioCount: 4,
+  timeoutMs: 8000,
+  running: false,
+  cancel: false,
+  lastResult: null,
+};
+
+
+
 // [PART 03] · js/02-state.js · CELESTIUM 4.0 v5.6
 'use strict';
 
@@ -889,6 +943,8 @@ function updateCamera(){
 
 /* ══ v5.6 착륙 프로필 ══ */
 function startLanding(){
+  S._insituDone = false;
+  S._insituPending = false;
   const moon = S.bodies.moon; if (!moon){ setStatus('No Moon', 'err'); return; }
   const alt = S.ship.pos.distanceTo(moon.pos) - moon.R;
   if (alt > 2000){ setStatus(`Too high (alt=${alt.toFixed(0)}km, need < 2000km)`, 'warn'); return; }
@@ -901,10 +957,11 @@ function startLanding(){
   const vRad = vRel.dot(rHat);
   const vTanVec = vRel.clone().sub(rHat.clone().multiplyScalar(vRad));
   if (alt < 35){
-    S.mission.deorbitPeriluneKm = Math.max(5, alt - 10);
-    transitionTo(MSM.POWERED_DESCENT, `low-alt start ${alt.toFixed(1)}km`);
-    return;
-  }
+  S.mission.deorbitPeriluneKm = Math.max(5, alt - 10);
+  transitionTo(MSM.POWERED_DESCENT, `low-alt start ${alt.toFixed(1)}km`);
+  S._insituPending = true;
+  return;
+}
   const r_peri = moon.R + LAND_DEORBIT_PERI_KM;
   const a_transfer = (r_now + r_peri) / 2;
   const v_circ_now = Math.sqrt(moon.mu / r_now);
@@ -1049,6 +1106,11 @@ function missionTick(){
   }
 }
 function applyControlForState(){
+  if (S._insituPending && !INSITU.running && !S._insituDone) {
+    S._insituPending = false;
+    runInSituGA();
+    return;
+  }
   const st = S.mission.state;
   if (st === MSM.DEORBIT) applyDeorbitCoast();
   else if (st === MSM.POWERED_DESCENT) applyPoweredDescent();
@@ -1464,10 +1526,120 @@ function aiLiveControl(){
   if (!AI._lastLog || performance.now() - AI._lastLog > 500){
     AI._lastLog = performance.now();
     setOpsStatus(`AI: ${(alt_m/1000).toFixed(2)}km vR ${vRad_m.toFixed(0)} vT ${vTan_m.toFixed(0)} thr ${throttle.toFixed(0)}% fuel ${(100*S.ship.fuel/S.ship.fuel0).toFixed(0)}%`);
+
+    
+// ▶▶▶ PART 09 START ▶▶▶ (약 550~620줄) — 이 줄은 복사 안 해도 됨, 참고용
+// [PART 09.1] · js/08-ai-ga.js · CELESTIUM 4.0 v5.7 · AI + GA + In-situ
+'use strict';
+
+const AI = {
+  NN_IN: 8, NN_HID: 12, NN_OUT: 1, DNA_LEN: 108,
+  live: false,
+  bestDNA: new Float32Array(DEFAULT_DNA),
+  bestScore: 0,
+  trained: false,
+  _lastLog: 0,
+};
+function aiForward(x, dna){
+  const d = dna || AI.bestDNA;
+  const h = new Float32Array(AI.NN_HID);
+  let k = 0;
+  for (let j=0;j<AI.NN_HID;j++){
+    let s = 0;
+    for (let i=0;i<AI.NN_IN;i++) s += x[i] * d[k++];
+    h[j] = Math.tanh(s);
+  }
+  let s = 0;
+  for (let i=0;i<AI.NN_HID;i++) s += h[i] * d[k++];
+  return 1 / (1 + Math.exp(-(s * 0.7 - 2.5)));
+}
+
+// [PART 09.2] · buildAIInputs  (누적 ~40줄)
+function buildAIInputs(alt_m, vRad_m, vTan_m, fuel, fuel0, mass, dry, gLocal, gSurf, thrustAccel){
+  const a_avail = thrustAccel - gLocal;
+  const a_req = (vRad_m * vRad_m) / (2 * Math.max(1, alt_m));
+  const brake_margin = (a_avail > 0.01) ? Math.min(3, a_req / a_avail) : 3;
+  const t_ground = Math.min(3, (alt_m / (Math.abs(vRad_m) + 1)) / 30);
+  return [
+    Math.min(1, alt_m / AI_ALT_NORM),
+    Math.max(-1, Math.min(1, vRad_m / AI_VR_NORM)),
+    Math.min(1, Math.abs(vTan_m) / 100),
+    fuel / fuel0,
+    Math.min(1, thrustAccel / 20),
+    Math.min(1, gLocal / gSurf),
+    brake_margin,
+    t_ground,
+  ];
+}
+
+// [PART 09.3] · aiLiveControl — 4단계 방어 (누적 ~65줄, ~105줄까지)
+function aiLiveControl(){
+  if (!AI.live) return;
+  const moon = S.bodies.moon; if (!moon) return;
+  const r = S.ship.pos.clone().sub(moon.pos), rMag = r.length();
+  const alt_m = (rMag - moon.R) * 1000;
+  if (alt_m <= 0) return;
+  
+  const rHat = r.clone().normalize(), vRel = S.ship.vel.clone().sub(moon.vel);
+  const vRad_m = vRel.dot(rHat) * 1000;
+  const vTan_m = Math.sqrt(Math.max(0, vRel.lengthSq() * 1e6 - vRad_m * vRad_m));
+  const v_tot_ms = Math.sqrt(vRad_m * vRad_m + vTan_m * vTan_m);
+  const mass = S.ship.dry + S.ship.fuel, fuel0 = S.ship.fuel0;
+  const gLocal = moon.mu / (rMag * rMag) * 1000;
+  const gSurf = moon.mu / (moon.R * moon.R) * 1000;
+  const thrustAccel = S.ship.thrustKN * 1000 / mass;
+  
+  /* 1) AI 제안 */
+  const inputs = buildAIInputs(alt_m, vRad_m, vTan_m, S.ship.fuel, fuel0, mass, S.ship.dry, gLocal, gSurf, thrustAccel);
+  const ai_thr = aiForward(inputs) * 100;
+  
+  /* 2) 물리 SAFETY CLAMP */
+  const V_LANDING_TARGET = 5.0;
+  const a_avail = Math.max(0.05, thrustAccel - gLocal);
+  const v_safe_ms = Math.sqrt(2 * a_avail * Math.max(1, alt_m)) * 0.85;
+  
+  let throttle_min = 0;
+  if (v_tot_ms > v_safe_ms) {
+    const a_req = Math.max(0, (v_tot_ms * v_tot_ms - V_LANDING_TARGET * V_LANDING_TARGET) / (2 * Math.max(1, alt_m)));
+    throttle_min = Math.min(100, Math.max(0, (a_req + gLocal) / thrustAccel * 100));
+  }
+  let throttle_max = 100;
+  if (v_tot_ms > V_LANDING_TARGET && alt_m > 100) {
+    const a_req_now = (v_tot_ms * v_tot_ms - V_LANDING_TARGET * V_LANDING_TARGET) / (2 * Math.max(1, alt_m));
+    if (a_req_now < a_avail * 0.4) {
+      throttle_max = Math.min(100, (a_req_now * 0.5 + gLocal) / thrustAccel * 100 + 30);
+    }
+  }
+  let throttle = Math.max(throttle_min, Math.min(throttle_max, ai_thr));
+  
+  /* 3) EMERGENCY OVERRIDE */
+  const brake_margin = (v_tot_ms > V_LANDING_TARGET) 
+    ? (v_tot_ms * v_tot_ms) / (2 * Math.max(1, alt_m) * a_avail) : 0;
+  if (brake_margin > 0.95) throttle = 100;
+  else if (brake_margin > 0.85) throttle = Math.max(throttle, 90);
+  
+  /* 4) TERMINAL PD CONTROLLER */
+  let phase = 'AI';
+  if (alt_m < 100 && v_tot_ms < 20) {
+    const hover_thr = gLocal / thrustAccel * 100;
+    const target_vRad_ms = -1.0;
+    const err = vRad_m - target_vRad_ms;
+    const kp = 3.0;
+    throttle = Math.max(0, Math.min(100, hover_thr + kp * (-err)));
+    phase = 'TERM-PD';
+  }
+  
+  S.ship.throttle = throttle;
+  S.ship.burnDir = 'retrograde';
+  S.ship.refFrame = 'moon';
+  
+  if (!AI._lastLog || performance.now() - AI._lastLog > 500){
+    AI._lastLog = performance.now();
+    setOpsStatus(`${phase}: ${(alt_m/1000).toFixed(2)}km v=${v_tot_ms.toFixed(0)} thr=${throttle.toFixed(0)}% [${throttle_min.toFixed(0)}-${throttle_max.toFixed(0)}] margin=${brake_margin.toFixed(2)} fuel ${(100*S.ship.fuel/S.ship.fuel0).toFixed(0)}%`);
   }
 }
 
-/* ══ AI 수동 시작/정지 ══ */
+// [PART 09.4] · aiStartLive / aiStopLive  (누적 ~30줄, ~135줄까지)
 function aiStartLive(){
   const moon = S.bodies.moon; if (!moon) return;
   const alt = S.ship.pos.distanceTo(moon.pos) - moon.R;
@@ -1487,7 +1659,7 @@ function aiStopLive(){
   updateAIStatusUI();
 }
 
-/* ══ GA 학습 스테이지 ══ */
+// [PART 09.5] · GA 상수 + GA_STAGES + gaSimDNA  (누적 ~65줄, ~200줄까지)
 const GA_STAGES = [
   { name:'S1-5m',      altMin:5,    altMax:5,    vrMin:-1,   vrMax:-1,   vtMin:0, vtMax:0,   tMax:15,  maxGens:2,  targetBest:400 },
   { name:'S2-20m',     altMin:20,   altMax:20,   vrMin:-2,   vrMax:-2,   vtMin:0, vtMax:0,   tMax:25,  maxGens:2,  targetBest:400 },
@@ -1505,10 +1677,12 @@ const GA_MOON_MU_M = 4.9028e12;
 const GA_SHIP = { dry: 13500, fuel0: 110000, isp: 421, thrustN: 1000000 };
 const GA_LANDING_V = 10;
 
-/* ══ GA 시뮬레이터 (RK4, 1D radial + tangential) ══ */
 function gaSimDNA(dna, init){
   let r = init.r, vr = init.vr, vt = init.vt, fuel = init.fuel;
-  const dry = GA_SHIP.dry, thrustN = GA_SHIP.thrustN, ve = GA_SHIP.isp * G0;
+  const dry = init.dry ?? GA_SHIP.dry;
+  const isp = init.isp ?? GA_SHIP.isp;
+  const thrustN = init.thrustN ?? GA_SHIP.thrustN;
+  const ve = isp * G0;
   const fuel0 = fuel;
   let minAlt = r - GA_MOON_R_M, t = 0;
   const tMax = init.tMax, dt = tMax > 200 ? 0.5 : 0.1;
@@ -1554,7 +1728,7 @@ function gaSimDNA(dna, init){
   return { kind: 'T', vT: 0, fuelUsed: fuel0 - fuel, t, minAlt };
 }
 
-/* ══ GA 적응 하이퍼파라미터 ══ */
+// [PART 09.6] · GA_ADAPT + helpers  (누적 ~95줄, ~295줄까지)
 const GA_ADAPT = {
   popSize: 400, eliteCount: 10, mutationRate: 0.15,
   baseSigma: 0.4, tournamentK: 5, injectPct: 0.05,
@@ -1586,7 +1760,15 @@ function gaGetScenarios(stageIdx){
       vt = s.vtMin + t * (s.vtMax - s.vtMin);
       fuel = GA_SHIP.fuel0 * (0.5 + t * 0.5);
     }
-    out.push({ r: GA_MOON_R_M + alt, vr, vt, fuel, tMax: s.tMax });
+    let dry = GA_SHIP.dry, isp = GA_SHIP.isp, thrustN = GA_SHIP.thrustN;
+    if (stageIdx >= 8) {
+      const rv = Math.random();
+      if (rv < 0.4) { /* Apollo default */ }
+      else if (rv < 0.7) { dry = 120000; isp = 380; thrustN = 16000000; }
+      else if (rv < 0.9) { dry = 50000;  isp = 350; thrustN = 5000000;  }
+      else { dry = 12000; isp = 462; thrustN = 1500000; }
+    }
+    out.push({ r: GA_MOON_R_M + alt, vr, vt, fuel, tMax: s.tMax, dry, isp, thrustN });
   }
   return out;
 }
@@ -1600,20 +1782,10 @@ function gaEvaluate(dna, stageIdx){
     const progress = Math.max(0, Math.min(1, 1 - res.minAlt / Math.max(1, initAlt)));
     const fuelSave = Math.max(0, 1 - res.fuelUsed / st.fuel);
     let score;
-    if (res.kind === 'L'){
-      // ★ v5.6: 연료 절약이 최우선 보상 (base 500 + 1500 * fuelSave)
-      score = 500 + fuelSave * 1500;
-      stats.L++;
-    } else if (res.kind === 'C'){
-      score = -300 - Math.log10(Math.max(1, res.vT)) * 200 + fuelSave * 100;
-      stats.C++;
-    } else if (res.kind === 'F'){
-      score = -1500 + progress * 200;
-      stats.F++;
-    } else {
-      score = -1800 + progress * 400 - (res.minAlt/1000) * 50;
-      stats.T++;
-    }
+    if (res.kind === 'L'){ score = 500 + fuelSave * 1500; stats.L++; }
+    else if (res.kind === 'C'){ score = -300 - Math.log10(Math.max(1, res.vT)) * 200 + fuelSave * 100; stats.C++; }
+    else if (res.kind === 'F'){ score = -1500 + progress * 200; stats.F++; }
+    else { score = -1800 + progress * 400 - (res.minAlt/1000) * 50; stats.T++; }
     scores.push(score);
   }
   const mean = scores.reduce((a,b)=>a+b,0) / scores.length;
@@ -1621,6 +1793,8 @@ function gaEvaluate(dna, stageIdx){
   const std = Math.sqrt(variance);
   return { score: mean - GA_ADAPT.robustPenalty * std, mean, std, stats };
 }
+
+// [PART 09.7] · GA 연산자  (누적 ~20줄, ~315줄까지)
 function gaTournamentIdx(pop, scores, k){
   let bi = Math.floor(Math.random() * pop.length), bs = scores[bi];
   for (let i=0;i<k;i++){ const idx = Math.floor(Math.random() * pop.length); if (scores[idx] > bs){ bs = scores[idx]; bi = idx; } }
@@ -1640,7 +1814,7 @@ function gaMutate(d, rate, sigma){
   }
 }
 
-/* ══ GA 오케스트레이터 ══ */
+// [PART 09.8] · GA 오케스트레이터  (누적 ~200줄, ~515줄까지)
 const GA = {
   running: false, stopRequested: false,
   population: [], scores: [],
@@ -1651,7 +1825,7 @@ const GA = {
   init() {
     this.population = [];
     for (let i=0;i<GA_ADAPT.popSize;i++) this.population.push(gaMakeRandomDNA());
-    this.population[0] = new Float32Array(AI.bestDNA);  // 시드
+    this.population[0] = new Float32Array(AI.bestDNA);
     this.scores = []; this.currentStage = 0; this.gensInStage = 0;
     this.stageBest = -Infinity; this.stageBestDNA = null;
     this.finalBest = -Infinity; this.finalDNA = null;
@@ -1781,7 +1955,7 @@ const GA = {
       <div class="ga-stat-row"><span>Stage best</span><span>${this.stageBest > -Infinity ? this.stageBest.toFixed(0) : '--'}</span></div>
       <div class="ga-stat-row"><span>Final best</span><span>${this.finalBest > -Infinity ? this.finalBest.toFixed(0) : '--'}</span></div>
       <div class="ga-stat-row"><span>Pop</span><span>${GA_ADAPT.popSize}</span></div>
-      <div class="ga-stat-row"><span>Score (연료 보상 강화)</span><span>500 + 1500×fuelSave</span></div>
+      <div class="ga-stat-row"><span>Score</span><span>500 + 1500×fuelSave</span></div>
       <div class="ga-stat-row"><span>Handoff</span><span>20km / 400 m/s</span></div>
       <div class="ga-stat-row"><span>DNA source</span><span>${AI.trained ? 'trained ✓' : 'default (untrained)'}</span></div>
     </div>`;
@@ -1815,9 +1989,9 @@ const GA = {
   }
 };
 
+// [PART 09.9] · updateAIStatusUI + DNA 영속화  (누적 ~50줄, ~565줄까지)
 function updateAIStatusUI(){ GA.updateMainUI(); }
 
-/* ══ DNA 영속화 ══ */
 function saveDNAToStorage(dna, score) {
   try {
     localStorage.setItem('celestium_ai_dna', JSON.stringify({
@@ -1853,9 +2027,154 @@ function resetToDefaultDNA() {
   updateAIStatusUI();
   if ($('gaOverlay')?.classList.contains('show')) GA.renderFloatingPanel();
 }
-// [PART 10] · js/09-dm.js · CELESTIUM 4.0 v5.6
-'use strict';
 
+// [PART 09.10] · ★ NEW: runInSituGA — 착륙 직전 현장 조건 학습  (누적 ~140줄, ~705줄까지 — ★ 파일의 마지막 함수)
+async function runInSituGA() {
+  if (INSITU.running) return;
+  if (!AI.bestDNA) { setStatus('[In-situ] no seed DNA', 'warn'); S._insituDone = true; return; }
+  const moon = S.bodies.moon; if (!moon) return;
+  const r = S.ship.pos.clone().sub(moon.pos), rMag = r.length();
+  const alt_m = (rMag - moon.R) * 1000;
+  if (alt_m < 100 || alt_m > 80000) {
+    setStatus(`[In-situ] skip (alt=${(alt_m/1000).toFixed(1)}km out of range)`, 'warn');
+    S._insituDone = true;
+    return;
+  }
+  const rHat = r.clone().normalize();
+  const vRel = S.ship.vel.clone().sub(moon.vel);
+  const vRad_m = vRel.dot(rHat) * 1000;
+  const vTan_m = Math.sqrt(Math.max(0, vRel.lengthSq() * 1e6 - vRad_m * vRad_m));
+  
+  const popSize = Math.min(INSITU.popSize || 25, 25);
+  const generations = Math.min(INSITU.generations || 5, 5);
+  const scenarioCount = Math.min(INSITU.scenarioCount || 4, 4);
+  
+  const shipParams = {
+    dry: S.ship.dry, isp: S.ship.isp, thrustN: S.ship.thrustKN * 1000,
+    fuel: S.ship.fuel, fuel0: S.ship.fuel0,
+  };
+  
+  const wasPaused = S.sim.paused;
+  S.sim.paused = true;
+  INSITU.running = true;
+  INSITU.cancel = false;
+  S._insituPending = false;
+  
+  $('insituOverlay').classList.add('show');
+  setText('insituInfo', `alt=${(alt_m/1000).toFixed(1)}km | vR=${vRad_m.toFixed(0)} | vT=${vTan_m.toFixed(0)} | fuel=${(100*S.ship.fuel/S.ship.fuel0).toFixed(0)}%`);
+  $('insituProgress').style.width = '0%';
+  setText('insituStats', 'Initializing...');
+  
+  const scenarios = [];
+  const tMaxBase = Math.max(150, Math.min(500, alt_m / 50 + 100));
+  for (let i = 0; i < scenarioCount; i++) {
+    const scaleAlt = (i === 0) ? 1.0 : (0.9 + Math.random() * 0.2);
+    const scaleVr = (i === 0) ? 1.0 : (0.8 + Math.random() * 0.4);
+    const scaleVt = (i === 0) ? 1.0 : (0.8 + Math.random() * 0.4);
+    const scaleFuel = (i === 0) ? 1.0 : (0.95 + Math.random() * 0.05);
+    scenarios.push({
+      r: GA_MOON_R_M + alt_m * scaleAlt,
+      vr: vRad_m * scaleVr,
+      vt: vTan_m * scaleVt,
+      fuel: shipParams.fuel * scaleFuel,
+      tMax: tMaxBase,
+      dry: shipParams.dry, isp: shipParams.isp, thrustN: shipParams.thrustN,
+    });
+  }
+  
+  const pop = [new Float32Array(AI.bestDNA)];
+  for (let i = 1; i < popSize; i++) {
+    const d = new Float32Array(AI.bestDNA);
+    gaMutate(d, 0.3, 0.3);
+    pop.push(d);
+  }
+  
+  let bestDNA = new Float32Array(AI.bestDNA);
+  let bestScore = -Infinity;
+  const startTime = performance.now();
+  
+  for (let gen = 0; gen < generations; gen++) {
+    if (INSITU.cancel || performance.now() - startTime > INSITU.timeoutMs) break;
+    
+    const scores = new Array(popSize);
+    let landCount = 0;
+    for (let i = 0; i < popSize; i++) {
+      let totalScore = 0;
+      let landedOnExact = false;
+      for (let si = 0; si < scenarios.length; si++) {
+        const sc = scenarios[si];
+        const res = gaSimDNA(pop[i], sc);
+        const fuelSave = Math.max(0, 1 - res.fuelUsed / sc.fuel);
+        let score;
+        if (res.kind === 'L') {
+          score = 500 + fuelSave * 1500;
+          if (si === 0) landedOnExact = true;
+        } else if (res.kind === 'C') {
+          score = -300 - Math.log10(Math.max(1, res.vT)) * 200;
+        } else if (res.kind === 'F') {
+          score = -1500;
+        } else {
+          score = -1800 - (res.minAlt / 1000) * 50;
+        }
+        totalScore += score;
+      }
+      scores[i] = totalScore / scenarios.length;
+      if (landedOnExact) landCount++;
+    }
+    
+    let bi = 0;
+    for (let i = 1; i < popSize; i++) if (scores[i] > scores[bi]) bi = i;
+    if (scores[bi] > bestScore) {
+      bestScore = scores[bi];
+      bestDNA = new Float32Array(pop[bi]);
+    }
+    
+    const progress = ((gen + 1) / generations) * 100;
+    $('insituProgress').style.width = progress.toFixed(0) + '%';
+    setText('insituStats', `Gen ${gen+1}/${generations} | Best: ${bestScore.toFixed(0)} | Land: ${landCount}/${popSize}`);
+    
+    await new Promise(r => setTimeout(r, 0));
+    if (INSITU.cancel) break;
+    
+    const sorted = scores.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s);
+    const next = [];
+    const elite = Math.max(2, Math.floor(popSize * 0.15));
+    for (let e = 0; e < elite; e++) next.push(new Float32Array(pop[sorted[e].i]));
+    while (next.length < popSize) {
+      const ai = gaTournamentIdx(pop, scores, 3);
+      const bi2 = gaTournamentIdx(pop, scores, 3);
+      const child = gaCrossover(pop[ai], pop[bi2]);
+      gaMutate(child, 0.2, 0.25 * Math.exp(-gen / 10));
+      next.push(child);
+    }
+    pop.length = 0;
+    pop.push(...next);
+  }
+  
+  if (INSITU.cancel) {
+    setStatus('[In-situ] skipped — using current DNA', 'warn');
+    INSITU.lastResult = { success: false, cancelled: true };
+  } else {
+    const validationRes = gaSimDNA(bestDNA, scenarios[0]);
+    if (validationRes.kind === 'L') {
+      AI.bestDNA = bestDNA;
+      const fuelSavePct = (100 * (1 - validationRes.fuelUsed / scenarios[0].fuel)).toFixed(0);
+      INSITU.lastResult = { success: true, score: bestScore, fuelUsed: validationRes.fuelUsed, fuelSavePct };
+      setStatus(`★ In-situ GA OK: score=${bestScore.toFixed(0)} fuel_saved=${fuelSavePct}%`, 'ok');
+    } else {
+      INSITU.lastResult = { success: false, score: bestScore, kind: validationRes.kind };
+      setStatus(`In-situ GA failed (${validationRes.kind}), keeping current DNA`, 'warn');
+    }
+  }
+  
+  S._insituDone = true;
+  $('insituOverlay').classList.remove('show');
+  INSITU.running = false;
+  INSITU.cancel = false;
+  S.sim.paused = wasPaused;
+}
+// ■■■ PART 09 END ■■■ 
+    
 /* ══ Data Manager (localStorage 관리) ══ */
 const DM = {
   KEY_PREFIX: 'celestium_dm_', MAX_PER_CATEGORY: 3,
