@@ -1098,9 +1098,10 @@ function missionTick(){
       const vRel = S.ship.vel.clone().sub(moon.vel);
       const vRad = vRel.dot(r.clone().normalize());
       const triggerAlt = S.mission.deorbitPeriluneKm + 3;
-      if (alt < triggerAlt || (vRad > -0.02 && alt < triggerAlt * 2)){
+       if (alt < triggerAlt || (vRad > -0.02 && alt < triggerAlt * 2)){
         transitionTo(MSM.POWERED_DESCENT, `alt=${alt.toFixed(1)}km vR=${(vRad*1000).toFixed(0)}`);
-      }
+        S._insituPending = true;
+       }
       break;
     }
   }
@@ -2298,6 +2299,7 @@ function animate(){
       computeBodies(S.sim.t);
       missionTick();
       applyControlForState();
+      if (INSITU.running) break;
       const dtNow = pickAdaptiveDt(Math.min(remaining, S.sim.dt));
       if (S.sim.method === 'euler') stepEuler(dtNow);
       else stepRK4(dtNow);
@@ -2407,6 +2409,10 @@ function bindUI(){
     $('ops-status').style.display='none'; $('tp-result').style.display='none'; $('tp-execute').style.display='none';
     $('aiOff').style.display='none'; $('aiLand').style.display='block';
     AI.live=false;
+    if (INSITU.running) INSITU.cancel = true;
+    S._insituDone = false;
+    S._insituPending = false;
+    $('insituOverlay').classList.remove('show');
     resetShipToParkingOrbit(); updateTelemetry(); updateAIStatusUI();
     setStatus('FULL RESET', 'sys');
   });
@@ -2428,6 +2434,7 @@ function bindUI(){
   $('aiOff')?.addEventListener('click', aiStopLive);
   $('aiTrain')?.addEventListener('click', () => GA.start());
   $('aiTrainStop')?.addEventListener('click', () => GA.stop());
+  $('insituSkip')?.addEventListener('click', () => { INSITU.cancel = true; });
   $('aiInfo')?.addEventListener('click', () => { $('gaOverlay').classList.add('show'); GA.renderFloatingPanel(); });
   $('gaClose')?.addEventListener('click', () => $('gaOverlay').classList.remove('show'));
   $('gaOverlay')?.addEventListener('click', e => { if (e.target === $('gaOverlay')) $('gaOverlay').classList.remove('show'); });
